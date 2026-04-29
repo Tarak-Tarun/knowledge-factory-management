@@ -15,10 +15,10 @@ logger = get_logger(__name__)
 
 
 def run_startup_checks() -> None:
+    if not settings.SUPABASE_URL or not settings.SUPABASE_ANON_KEY:
+        logger.warning("Supabase Auth is not fully configured. Set SUPABASE_URL and SUPABASE_ANON_KEY.")
     if settings.JWT_SECRET == "change-me":
         logger.warning("JWT_SECRET is using the default value. Update it before production deployment.")
-    if settings.DEFAULT_USER_PASSWORD:
-        logger.warning("DEFAULT_USER_PASSWORD is enabled. Replace temporary auth with Supabase Auth before production.")
     if settings.ADMIN_PASSWORD == "admin123":
         logger.warning("ADMIN_PASSWORD is using the default value. Update it before production deployment.")
 

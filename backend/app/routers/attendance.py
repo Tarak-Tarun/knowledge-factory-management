@@ -1,5 +1,6 @@
 # app/routers/attendance.py
 
+from datetime import date
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response, status
@@ -16,9 +17,12 @@ router = APIRouter(prefix="/attendance", tags=["Attendance"])
 def get_attendance(
     skip: int = 0,
     limit: int = 100,
+    user_id: UUID | None = None,
+    start: date | None = None,
+    end: date | None = None,
     db: Session = Depends(get_db),
 ):
-    return attendance_service.list(db, skip=skip, limit=limit)
+    return attendance_service.list_attendance(db, skip=skip, limit=limit, user_id=user_id, start=start, end=end)
 
 
 @router.get("/{attendance_id}", response_model=AttendanceResponse)

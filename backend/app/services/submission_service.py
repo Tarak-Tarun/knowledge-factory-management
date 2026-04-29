@@ -1,3 +1,4 @@
+from datetime import date
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -34,6 +35,22 @@ class SubmissionService(CRUDService[Submission]):
                 "content": payload.content.strip(),
             },
         )
+
+    def list_submissions(
+        self,
+        db: Session,
+        *,
+        skip: int = 0,
+        limit: int = 100,
+        user_id: UUID | None = None,
+        submitted_for: date | None = None,
+    ) -> list[Submission]:
+        query = db.query(Submission)
+        if user_id:
+            query = query.filter(Submission.user_id == user_id)
+        if submitted_for:
+            query = query.filter(Submission.submitted_for == submitted_for)
+        return query.order_by(Submission.submitted_for.desc(), Submission.created_at.desc()).offset(skip).limit(limit).all()
 
     def update_submission(self, db: Session, submission_id: UUID, payload: SubmissionUpdate) -> Submission:
         return self.update(db, submission_id, {"content": payload.content.strip()})

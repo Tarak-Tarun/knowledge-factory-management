@@ -1,81 +1,82 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+
+import { useAuth } from '../../hooks/AuthContext'
 import api from '../../lib/api'
 
 export default function SubmissionsView() {
-  const [subs, setSubs] = useState([])
+  const { user } = useAuth()
   const [interns, setInterns] = useState([])
-  const [filters, setFilters] = useState({ intern_id: '', day: '', week_number: '' })
+  const [submissions, setSubmissions] = useState([])
+  const [filters, setFilters] = useState({ user_id: '', submitted_for: '' })
+  const [error, setError] = useState('')
 
-  async function loadInterns() {
-    const r = await api.get('/users', { params: { role: 'INTERN' } })
-    setInterns(r.data)
-  }
+  const internMap = useMemo(() => Object.fromEntries(interns.map((intern) => [intern.id, intern])), [interns])
 
-  async function load() {
-    const params = {}
-    if (filters.intern_id) params.intern_id = filters.intern_id
-    if (filters.day) params.day = filters.day
-    if (filters.week_number) params.week_number = parseInt(filters.week_number)
-    const r = await api.get('/submissions', { params })
-    setSubs(r.data)
-  }
+  useEffect(() => {
+    async function loadInterns() {
+      try {
+        const [profiles, batches] = await Promise.all([
+          api.get('/profiles', { params: { role: 'INTERN', limit: 500 } }),
+          user.role === 'TECHNICAL_LEAD'
+            ? api.get('/batches', { params: { team_lead_id: user.id, limit: 500 } })
+            : Promise.resolve({ data: [] }),
+        ])
+        if (user.role === 'TECHNICAL_LEAD') {
+          const allowedBatchIds = new Set(batches.data.map((batch) => batch.id))
+          setInterns(profiles.data.filter((intern) => allowedBatchIds.has(intern.batch_id)))
+        } else {
+          setInterns(profiles.data)
+        }
+      } catch (err) {
+        setError(err.response?.data?.detail || 'Failed to load intern profiles.')
+      }
+    }
+    loadInterns()
+  }, [user])
 
-  useEffect(() => { loadInterns() }, [])
-  useEffect(() => { load() }, [filters])
-
-  function internName(id) {
-    return interns.find((i) => i.id === id)?.name || id?.slice(0, 8)
-  }
+  useEffect(() => {
+    async function loadSubmissions() {
+      try {
+        const params = { limit: 500 }
+        if (filters.user_id) params.user_id = filters.user_id
+        if (filters.submitted_for) params.submitted_for = filters.submitted_for
+        const { data } = await api.get('/submissions', { params })
+        const allowedIds = new Set(interns.map((intern) => intern.id))
+        setSubmissions(data.filter((item) => allowedIds.size === 0 || allowedIds.has(item.user_id)))
+        setError('')
+      } catch (err) {
+        setError(err.response?.data?.detail || 'Failed to load submissions.')
+      }
+    }
+    loadSubmissions()
+  }, [filters, interns])
 
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">Daily Updates</h1>
+      <div>
+        <h1 className="text-3xl font-black text-slate-900">Submissions</h1>
+        <p className="text-sm text-slate-500 mt-2">Review daily updates submitted by interns.</p>
+      </div>
 
-      <div className="card">
-        <div className="grid grid-cols-3 gap-4">
-          <div>
-            <label className="label">Intern</label>
-            <select className="input" value={filters.intern_id}
-                    onChange={(e) => setFilters({ ...filters, intern_id: e.target.value })}>
-              <option value="">All interns</option>
-              {interns.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="label">Date</label>
-            <input type="date" className="input" value={filters.day}
-                   onChange={(e) => setFilters({ ...filters, day: e.target.value })} />
-          </div>
-          <div>
-            <label className="label">Week</label>
-            <input type="number" min="1" max="8" className="input" value={filters.week_number}
-                   onChange={(e) => setFilters({ ...filters, week_number: e.target.value })} />
-          </div>
-        </div>
+      {error && <div className="card border border-rose-200 bg-rose-50 text-rose-700">{error}</div>}
+
+      <div className="card grid md:grid-cols-2 gap-4">
+        <select className="input" value={filters.user_id} onChange={(e) => setFilters({ ...filters, user_id: e.target.value })}>
+          <option value="">All interns</option>
+          {interns.map((intern) => <option key={intern.id} value={intern.id}>{intern.name}</option>)}
+        </select>
+        <input className="input" type="date" value={filters.submitted_for} onChange={(e) => setFilters({ ...filters, submitted_for: e.target.value })} />
       </div>
 
       <div className="space-y-3">
-        {subs.length === 0 && (
-          <div className="text-sm text-slate-500">No submissions match these filters.</div>
-        )}
-        {subs.map((s) => (
-          <div key={s.id} className="card">
-            <div className="flex justify-between items-start mb-2">
-              <div>
-                <div className="font-medium">{internName(s.intern_id)}</div>
-                <div className="text-xs text-slate-500">
-                  Week {s.week_number} • {s.submitted_for}
-                </div>
-              </div>
-              <span className="badge-blue">Week {s.week_number}</span>
+        {submissions.length === 0 && <div className="card text-slate-500">No submissions found.</div>}
+        {submissions.map((item) => (
+          <div key={item.id} className="card">
+            <div className="flex items-center justify-between">
+              <div className="font-semibold text-slate-900">{internMap[item.user_id]?.name || item.user_id}</div>
+              <div className="text-xs text-slate-400">{item.submitted_for}</div>
             </div>
-            <div className="text-sm text-slate-700 whitespace-pre-wrap">{s.content}</div>
-            {s.blockers && (
-              <div className="mt-2 text-sm bg-amber-50 border-l-2 border-amber-300 p-2">
-                <span className="font-medium text-amber-800">Blockers: </span>
-                <span className="text-amber-900">{s.blockers}</span>
-              </div>
-            )}
+            <div className="text-sm text-slate-700 mt-3 whitespace-pre-wrap">{item.content}</div>
           </div>
         ))}
       </div>

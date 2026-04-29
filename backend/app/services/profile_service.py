@@ -34,6 +34,22 @@ class ProfileService(CRUDService[Profile]):
             },
         )
 
+    def list_profiles(
+        self,
+        db: Session,
+        *,
+        skip: int = 0,
+        limit: int = 100,
+        role: str | None = None,
+        batch_id: UUID | None = None,
+    ) -> list[Profile]:
+        query = db.query(Profile)
+        if role:
+            query = query.filter(Profile.role == role.strip().upper())
+        if batch_id:
+            query = query.filter(Profile.batch_id == batch_id)
+        return query.order_by(Profile.created_at.desc()).offset(skip).limit(limit).all()
+
     def update_profile(self, db: Session, profile_id: UUID, payload: ProfileUpdate) -> Profile:
         updates = payload.model_dump(exclude_unset=True)
         if "batch_id" in updates and updates["batch_id"] is not None:

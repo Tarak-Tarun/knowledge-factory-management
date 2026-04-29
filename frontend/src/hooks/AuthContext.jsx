@@ -1,7 +1,9 @@
 import { createContext, useContext, useEffect, useState } from 'react'
+
 import api from '../lib/api'
 
 const AuthContext = createContext(null)
+
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
@@ -10,14 +12,21 @@ export function AuthProvider({ children }) {
   })
   const [loading, setLoading] = useState(true)
 
+  async function hydrateCurrentUser() {
+    const { data } = await api.get('/auth/me')
+    setUser(data)
+    localStorage.setItem('kf_user', JSON.stringify(data))
+    return data
+  }
+
   useEffect(() => {
     const token = localStorage.getItem('kf_token')
-    if (!token) { setLoading(false); return }
-    api.get('/auth/me')
-      .then((r) => {
-        setUser(r.data)
-        localStorage.setItem('kf_user', JSON.stringify(r.data))
-      })
+    if (!token) {
+      setLoading(false)
+      return
+    }
+
+    hydrateCurrentUser()
       .catch(() => {
         localStorage.removeItem('kf_token')
         localStorage.removeItem('kf_user')
@@ -29,23 +38,21 @@ export function AuthProvider({ children }) {
   async function login(email, password) {
     const { data } = await api.post('/auth/login', { email, password })
     localStorage.setItem('kf_token', data.access_token)
-    localStorage.setItem('kf_user', JSON.stringify(data.user))
-    setUser(data.user)
-    return data.user
+    return hydrateCurrentUser()
   }
 
   function logout() {
-    api.post('/auth/logout').catch(() => {})
     localStorage.removeItem('kf_token')
     localStorage.removeItem('kf_user')
     setUser(null)
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, logout, refreshUser: hydrateCurrentUser }}>
       {children}
     </AuthContext.Provider>
   )
 }
+
 
 export const useAuth = () => useContext(AuthContext)

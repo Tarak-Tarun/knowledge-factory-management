@@ -1,3 +1,4 @@
+from datetime import date
 from uuid import UUID
 
 from sqlalchemy.orm import Session
@@ -35,6 +36,25 @@ class AttendanceService(CRUDService[Attendance]):
                 "status": status,
             },
         )
+
+    def list_attendance(
+        self,
+        db: Session,
+        *,
+        skip: int = 0,
+        limit: int = 100,
+        user_id: UUID | None = None,
+        start: date | None = None,
+        end: date | None = None,
+    ) -> list[Attendance]:
+        query = db.query(Attendance)
+        if user_id:
+            query = query.filter(Attendance.user_id == user_id)
+        if start:
+            query = query.filter(Attendance.day >= start)
+        if end:
+            query = query.filter(Attendance.day <= end)
+        return query.order_by(Attendance.day.desc(), Attendance.created_at.desc()).offset(skip).limit(limit).all()
 
     def update_attendance(self, db: Session, attendance_id: UUID, payload: AttendanceUpdate) -> Attendance:
         return self.update(db, attendance_id, {"status": self._normalize_status(payload.status)})

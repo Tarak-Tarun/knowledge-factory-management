@@ -16,9 +16,11 @@ router = APIRouter(prefix="/profiles", tags=["Profiles"])
 def get_profiles(
     skip: int = 0,
     limit: int = 100,
+    role: str | None = None,
+    batch_id: UUID | None = None,
     db: Session = Depends(get_db),
 ):
-    return profile_service.list(db, skip=skip, limit=limit)
+    return profile_service.list_profiles(db, skip=skip, limit=limit, role=role, batch_id=batch_id)
 
 
 @router.get("/{profile_id}", response_model=ProfileResponse)

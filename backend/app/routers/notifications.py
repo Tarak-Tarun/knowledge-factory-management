@@ -16,9 +16,11 @@ router = APIRouter(prefix="/notifications", tags=["Notifications"])
 def get_notifications(
     skip: int = 0,
     limit: int = 100,
+    user_id: UUID | None = None,
+    is_read: bool | None = None,
     db: Session = Depends(get_db),
 ):
-    return notification_service.list(db, skip=skip, limit=limit)
+    return notification_service.list_notifications(db, skip=skip, limit=limit, user_id=user_id, is_read=is_read)
 
 
 @router.get("/{notification_id}", response_model=NotificationResponse)

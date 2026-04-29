@@ -7,8 +7,9 @@ export default function MyScores() {
   const [evals, setEvals] = useState([])
 
   useEffect(() => {
-    api.get('/evaluations').then((r) => setEvals(r.data))
-  }, [])
+    if (!user?.id) return
+    api.get('/evaluations', { params: { intern_id: user.id, limit: 500 } }).then((r) => setEvals(r.data))
+  }, [user])
 
   const withFeedback = evals.filter((e) => e.feedback)
 
@@ -30,12 +31,15 @@ export default function MyScores() {
         </div>
       ) : (
         <div className="space-y-4">
-          {withFeedback.map((e) => (
+          {evals.map((e) => (
             <div key={e.id} className="card border-l-4 border-amber-400 bg-amber-50">
-              <div className="text-xs font-semibold text-amber-600 uppercase tracking-wide mb-2">
-                Week {e.week_number}
+              <div className="flex items-center justify-between mb-2">
+                <div className="text-xs font-semibold text-amber-600 uppercase tracking-wide">
+                  Week {e.week_number}
+                </div>
+                <div className="text-sm font-bold text-brand-700">{e.score}/5</div>
               </div>
-              <p className="text-slate-800 text-sm leading-relaxed">{e.feedback}</p>
+              <p className="text-slate-800 text-sm leading-relaxed">{e.feedback || 'No written feedback provided.'}</p>
             </div>
           ))}
         </div>

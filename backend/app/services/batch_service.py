@@ -28,6 +28,19 @@ class BatchService(CRUDService[Batch]):
             },
         )
 
+    def list_batches(
+        self,
+        db: Session,
+        *,
+        skip: int = 0,
+        limit: int = 100,
+        team_lead_id: UUID | None = None,
+    ) -> list[Batch]:
+        query = db.query(Batch)
+        if team_lead_id:
+            query = query.filter(Batch.team_lead_id == team_lead_id)
+        return query.order_by(Batch.start_date.desc(), Batch.created_at.desc()).offset(skip).limit(limit).all()
+
     def update_batch(self, db: Session, batch_id: UUID, payload: BatchUpdate) -> Batch:
         updates = payload.model_dump(exclude_unset=True)
         if "team_lead_id" in updates and updates["team_lead_id"] is not None:

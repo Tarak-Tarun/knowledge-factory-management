@@ -1,5 +1,6 @@
 # app/routers/submissions.py
 
+from datetime import date
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Response, status
@@ -16,9 +17,11 @@ router = APIRouter(prefix="/submissions", tags=["Submissions"])
 def get_submissions(
     skip: int = 0,
     limit: int = 100,
+    user_id: UUID | None = None,
+    submitted_for: date | None = None,
     db: Session = Depends(get_db),
 ):
-    return submission_service.list(db, skip=skip, limit=limit)
+    return submission_service.list_submissions(db, skip=skip, limit=limit, user_id=user_id, submitted_for=submitted_for)
 
 
 @router.get("/{submission_id}", response_model=SubmissionResponse)

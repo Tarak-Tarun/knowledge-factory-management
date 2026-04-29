@@ -16,9 +16,10 @@ router = APIRouter(prefix="/batches", tags=["Batches"])
 def get_batches(
     skip: int = 0,
     limit: int = 100,
+    team_lead_id: UUID | None = None,
     db: Session = Depends(get_db),
 ):
-    return batch_service.list(db, skip=skip, limit=limit)
+    return batch_service.list_batches(db, skip=skip, limit=limit, team_lead_id=team_lead_id)
 
 
 @router.get("/{batch_id}", response_model=BatchResponse)

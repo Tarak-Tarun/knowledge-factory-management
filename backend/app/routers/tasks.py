@@ -16,9 +16,10 @@ router = APIRouter(prefix="/tasks", tags=["Tasks"])
 def get_tasks(
     skip: int = 0,
     limit: int = 100,
+    batch_id: UUID | None = None,
     db: Session = Depends(get_db),
 ):
-    return task_service.list(db, skip=skip, limit=limit)
+    return task_service.list_tasks(db, skip=skip, limit=limit, batch_id=batch_id)
 
 
 @router.get("/{task_id}", response_model=TaskResponse)

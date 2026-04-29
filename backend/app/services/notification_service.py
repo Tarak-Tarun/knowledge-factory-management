@@ -25,6 +25,22 @@ class NotificationService(CRUDService[Notification]):
             },
         )
 
+    def list_notifications(
+        self,
+        db: Session,
+        *,
+        skip: int = 0,
+        limit: int = 100,
+        user_id: UUID | None = None,
+        is_read: bool | None = None,
+    ) -> list[Notification]:
+        query = db.query(Notification)
+        if user_id:
+            query = query.filter(Notification.user_id == user_id)
+        if is_read is not None:
+            query = query.filter(Notification.is_read == is_read)
+        return query.order_by(Notification.created_at.desc()).offset(skip).limit(limit).all()
+
     def update_notification(
         self,
         db: Session,

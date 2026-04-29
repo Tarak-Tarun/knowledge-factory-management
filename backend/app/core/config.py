@@ -4,6 +4,10 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     DATABASE_URL: str = "postgresql+psycopg2://postgres:postgres@localhost:5432/knowledge_factory"
 
+    SUPABASE_URL: str = ""
+    SUPABASE_ANON_KEY: str = ""
+    SUPABASE_REQUEST_TIMEOUT_SECONDS: int = 15
+
     JWT_SECRET: str = "change-me"
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
@@ -17,12 +21,6 @@ class Settings(BaseSettings):
     ADMIN_EMAIL: str = "pravalikan@coastalseven.com"
     ADMIN_NAME: str = "Pravalika N"
     ADMIN_PASSWORD: str = "admin123"
-
-    # --- Default password for newly created / activated users ---
-    # When set, new TLs and Interns are created with status=ACTIVE and this
-    # password, so they can login immediately without an activation email.
-    # Set to empty string ("") to re-enable the activation-email flow.
-    DEFAULT_USER_PASSWORD: str = "pass@123"
 
     # --- SMTP / Outlook email settings ---
     # If SMTP_HOST + SMTP_USER + SMTP_PASSWORD are set, real emails will be sent.

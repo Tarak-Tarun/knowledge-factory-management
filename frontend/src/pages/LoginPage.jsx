@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/AuthContext'
 
 export default function LoginPage() {
@@ -72,10 +72,8 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <div className="mt-4 text-center text-sm">
-            <Link to="/forgot-password" className="text-brand-600 hover:underline">
-              Forgot password?
-            </Link>
+          <div className="mt-4 text-center text-sm text-slate-500">
+            Contact your administrator if you need your password reset.
           </div>
 
           {/* DEV-ONLY: quick login for the three seeded test accounts.
@@ -83,18 +81,18 @@ export default function LoginPage() {
           {import.meta.env.DEV && (
             <div className="mt-6 pt-4 border-t border-dashed border-slate-200">
               <div className="text-xs uppercase tracking-wide text-slate-400 mb-2">
-                Dev quick-login (Pass@123)
+                Dev quick-login (Admin@12345)
               </div>
               <div className="grid grid-cols-3 gap-2">
                 {[
-                  { label: 'Admin',  email: 'pravalikan@coastalseven.com',        tone: 'bg-blue-50 text-blue-700 border-blue-200' },
-                  { label: 'TL',     email: 'tl.pravalikan@coastalseven.com',     tone: 'bg-amber-50 text-amber-700 border-amber-200' },
-                  { label: 'Intern', email: 'intern.pravalikan@coastalseven.com', tone: 'bg-green-50 text-green-700 border-green-200' },
+                  { label: 'Admin',  email: 'admin@knowledgefactory.com',        tone: 'bg-blue-50 text-blue-700 border-blue-200' },
+                  { label: 'TL',     email: 'tl@knowledgefactory.com',     tone: 'bg-amber-50 text-amber-700 border-amber-200' },
+                  { label: 'Intern', email: 'intern@knowledgefactory.com', tone: 'bg-green-50 text-green-700 border-green-200' },
                 ].map((a) => (
                   <button
                     key={a.email}
                     type="button"
-                    onClick={() => { setEmail(a.email); setPassword('Pass@123') }}
+                    onClick={() => { setEmail(a.email); setPassword('Admin@12345') }}
                     className={`text-xs font-medium py-2 px-2 border rounded ${a.tone} hover:opacity-80`}
                   >
                     {a.label}

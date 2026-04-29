@@ -1,264 +1,157 @@
 import { useEffect, useState } from 'react'
+
 import api from '../../lib/api'
 
-const blankPlan = {
-  week_number: 1, tech_stack: '', title: '', description: '',
-  tasks: [{ title: '', description: '', day_index: 1 }],
-}
+const EMPTY_FORM = { title: '', description: '', batch_id: '', due_date: '' }
 
 export default function WeeklyPlans() {
-  const [plans, setPlans] = useState([])
-  const [showCreate, setShowCreate] = useState(false)
-  const [form, setForm] = useState(blankPlan)
+  const [tasks, setTasks] = useState([])
+  const [batches, setBatches] = useState([])
+  const [form, setForm] = useState(EMPTY_FORM)
+  const [selectedBatch, setSelectedBatch] = useState('')
   const [editingId, setEditingId] = useState(null)
-  const [editForm, setEditForm] = useState(blankPlan)
-  const [err, setErr] = useState('')
-  const [activeStack, setActiveStack] = useState('All')
+  const [editingForm, setEditingForm] = useState(EMPTY_FORM)
+  const [error, setError] = useState('')
 
   async function load() {
-    const r = await api.get('/plans')
-    setPlans(r.data)
-  }
-  useEffect(() => { load() }, [])
-
-  // Derive unique stacks from loaded plans
-  const stacks = ['All', ...Array.from(new Set(plans.map((p) => p.tech_stack).filter(Boolean))).sort()]
-
-  const filtered = activeStack === 'All' ? plans : plans.filter((p) => p.tech_stack === activeStack)
-
-  // Group filtered plans by week number
-  const byWeek = filtered.reduce((acc, p) => {
-    acc[p.week_number] = acc[p.week_number] || []
-    acc[p.week_number].push(p)
-    return acc
-  }, {})
-  const weeks = Object.keys(byWeek).map(Number).sort((a, b) => a - b)
-
-  function setTask(state, setter, i, key, value) {
-    const tasks = [...state.tasks]
-    tasks[i] = { ...tasks[i], [key]: value }
-    setter({ ...state, tasks })
-  }
-  function addTask(state, setter) {
-    setter({ ...state, tasks: [...state.tasks, { title: '', description: '', day_index: state.tasks.length + 1 }] })
-  }
-  function removeTask(state, setter, i) {
-    setter({ ...state, tasks: state.tasks.filter((_, idx) => idx !== i) })
-  }
-
-  async function create(e) {
-    e.preventDefault()
-    setErr('')
     try {
-      await api.post('/plans', {
-        ...form,
-        week_number: parseInt(form.week_number),
-        tasks: form.tasks.filter((t) => t.title.trim()),
-      })
-      setShowCreate(false)
-      setForm(blankPlan)
-      load()
-    } catch (e) {
-      setErr(e.response?.data?.detail || 'Failed')
+      const [taskList, batchList] = await Promise.all([
+        api.get('/tasks', { params: { batch_id: selectedBatch || undefined, limit: 500 } }),
+        api.get('/batches', { params: { limit: 500 } }),
+      ])
+      setTasks(taskList.data)
+      setBatches(batchList.data)
+      setError('')
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Failed to load tasks.')
     }
   }
 
-  function startEdit(p) {
-    setEditingId(p.id)
-    setEditForm({
-      week_number: p.week_number,
-      tech_stack: p.tech_stack,
-      title: p.title,
-      description: p.description || '',
-      tasks: p.tasks?.length ? p.tasks.map((t) => ({
-        title: t.title, description: t.description || '', day_index: t.day_index,
-      })) : [{ title: '', description: '', day_index: 1 }],
-    })
+  useEffect(() => { load() }, [selectedBatch])
+
+  async function createTask(event) {
+    event.preventDefault()
+    try {
+      await api.post('/tasks', { ...form, batch_id: form.batch_id })
+      setForm(EMPTY_FORM)
+      load()
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Failed to create task.')
+    }
   }
 
-  async function saveEdit(id) {
+  async function saveTask(id) {
     try {
-      await api.patch(`/plans/${id}`, {
-        title: editForm.title,
-        description: editForm.description,
-        tasks: editForm.tasks.filter((t) => t.title.trim()),
-      })
+      await api.put(`/tasks/${id}`, editingForm)
       setEditingId(null)
       load()
-    } catch (e) {
-      alert(e.response?.data?.detail || 'Failed to save')
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Failed to update task.')
     }
   }
 
-  async function remove(id) {
-    if (!confirm('Delete this plan?')) return
-    await api.delete(`/plans/${id}`)
-    load()
+  async function deleteTask(id) {
+    if (!window.confirm('Delete this task?')) return
+    try {
+      await api.delete(`/tasks/${id}`)
+      load()
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Failed to delete task.')
+    }
+  }
+
+  function batchName(batchId) {
+    return batches.find((batch) => batch.id === batchId)?.name || 'Unknown batch'
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Weekly Plans</h1>
-          <p className="text-sm text-slate-500 mt-1">Curriculum per week, per tech stack.</p>
-        </div>
-        <button className="btn-primary" onClick={() => setShowCreate(!showCreate)}>
-          {showCreate ? 'Cancel' : '+ New Plan'}
-        </button>
+      <div>
+        <h1 className="text-3xl font-black text-slate-900">Tasks</h1>
+        <p className="text-sm text-slate-500 mt-2">Manage batch-level tasks that interns work on.</p>
       </div>
 
-      {showCreate && (
-        <form onSubmit={create} className="card max-w-3xl space-y-4">
-          <PlanFormFields form={form} setForm={setForm}
-                          onAddTask={() => addTask(form, setForm)}
-                          onSetTask={(i, k, v) => setTask(form, setForm, i, k, v)}
-                          onRemoveTask={(i) => removeTask(form, setForm, i)}
-                          isCreate />
-          {err && <div className="text-sm text-red-700 bg-red-50 border border-red-200 rounded p-2">{err}</div>}
-          <button className="btn-primary" type="submit">Create plan</button>
-        </form>
-      )}
+      {error && <div className="card border border-rose-200 bg-rose-50 text-rose-700">{error}</div>}
 
-      {/* Stack filter tabs */}
-      {stacks.length > 1 && (
-        <div className="flex items-center gap-2 flex-wrap">
-          {stacks.map((s) => {
-            const count = s === 'All' ? plans.length : plans.filter((p) => p.tech_stack === s).length
-            return (
-              <button
-                key={s}
-                onClick={() => setActiveStack(s)}
-                className={`px-4 py-1.5 rounded-full text-sm font-medium transition border ${
-                  activeStack === s
-                    ? 'bg-brand-600 text-white border-brand-600'
-                    : 'bg-white text-slate-600 border-slate-200 hover:border-brand-400'
-                }`}
-              >
-                {s}
-                <span className={`ml-1.5 text-xs ${activeStack === s ? 'opacity-75' : 'text-slate-400'}`}>
-                  ({count})
-                </span>
-              </button>
-            )
-          })}
+      <div className="card grid md:grid-cols-4 gap-4 items-end">
+        <div className="md:col-span-3">
+          <label className="label">Filter by batch</label>
+          <select className="input" value={selectedBatch} onChange={(e) => setSelectedBatch(e.target.value)}>
+            <option value="">All batches</option>
+            {batches.map((batch) => <option key={batch.id} value={batch.id}>{batch.name}</option>)}
+          </select>
         </div>
-      )}
+      </div>
 
-      {/* Plans grouped by week */}
-      {weeks.length === 0 && (
-        <div className="text-sm text-slate-500">
-          {plans.length === 0 ? 'No plans yet.' : 'No plans for this stack.'}
-        </div>
-      )}
+      <form onSubmit={createTask} className="card grid md:grid-cols-5 gap-4">
+        <input className="input" placeholder="Task title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required />
+        <input className="input" placeholder="Description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+        <select className="input" value={form.batch_id} onChange={(e) => setForm({ ...form, batch_id: e.target.value })} required>
+          <option value="">Select batch</option>
+          {batches.map((batch) => <option key={batch.id} value={batch.id}>{batch.name}</option>)}
+        </select>
+        <input className="input" type="date" value={form.due_date} onChange={(e) => setForm({ ...form, due_date: e.target.value })} />
+        <button className="btn-primary" type="submit">Create Task</button>
+      </form>
 
-      {weeks.map((wk) => (
-        <div key={wk}>
-          <div className="flex items-center gap-3 mb-3">
-            <span className="text-xs font-bold uppercase tracking-widest text-slate-400">Week {wk}</span>
-            <div className="flex-1 h-px bg-slate-200" />
-            <span className="text-xs text-slate-400">{byWeek[wk].length} plan{byWeek[wk].length !== 1 ? 's' : ''}</span>
-          </div>
-
-          <div className="grid gap-3">
-            {byWeek[wk].map((p) => (
-              <div key={p.id} className="card">
-                {editingId === p.id ? (
-                  <div className="space-y-4">
-                    <PlanFormFields form={editForm} setForm={setEditForm}
-                                    onAddTask={() => addTask(editForm, setEditForm)}
-                                    onSetTask={(i, k, v) => setTask(editForm, setEditForm, i, k, v)}
-                                    onRemoveTask={(i) => removeTask(editForm, setEditForm, i)}
-                                    isCreate={false} />
-                    <div className="flex gap-2">
-                      <button onClick={() => saveEdit(p.id)} className="btn-primary">Save</button>
-                      <button onClick={() => setEditingId(null)} className="btn-ghost">Cancel</button>
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className="badge-blue">Week {p.week_number}</span>
-                          <span className="badge-slate">{p.tech_stack}</span>
-                          <span className="text-xs text-slate-400">{p.tasks?.length || 0} tasks</span>
-                        </div>
-                        <div className="font-semibold text-lg">{p.title}</div>
-                        {p.description && <div className="text-sm text-slate-500 mt-1">{p.description}</div>}
-                      </div>
-                      <div className="flex gap-2 shrink-0">
-                        <button onClick={() => startEdit(p)} className="text-sm text-brand-600 hover:underline">Edit</button>
-                        <button onClick={() => remove(p.id)} className="text-sm text-red-600 hover:underline">Delete</button>
-                      </div>
-                    </div>
-                    {p.tasks?.length > 0 && (
-                      <ul className="mt-3 text-sm space-y-1 border-t border-slate-100 pt-3">
-                        {p.tasks.map((t) => (
-                          <li key={t.id} className="flex gap-2">
-                            {t.day_index && <span className="text-slate-400 w-12 shrink-0">Day {t.day_index}</span>}
-                            <span>{t.title}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </>
-                )}
-              </div>
+      <div className="card overflow-x-auto">
+        <table className="table">
+          <thead className="bg-slate-50">
+            <tr>
+              <th className="th">Title</th>
+              <th className="th">Description</th>
+              <th className="th">Batch</th>
+              <th className="th">Due Date</th>
+              <th className="th">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {tasks.map((item) => (
+              <tr key={item.id}>
+                <td className="td">
+                  {editingId === item.id ? (
+                    <input className="input" value={editingForm.title} onChange={(e) => setEditingForm({ ...editingForm, title: e.target.value })} />
+                  ) : item.title}
+                </td>
+                <td className="td">
+                  {editingId === item.id ? (
+                    <input className="input" value={editingForm.description || ''} onChange={(e) => setEditingForm({ ...editingForm, description: e.target.value })} />
+                  ) : (item.description || '—')}
+                </td>
+                <td className="td">{batchName(item.batch_id)}</td>
+                <td className="td">
+                  {editingId === item.id ? (
+                    <input className="input" type="date" value={editingForm.due_date || ''} onChange={(e) => setEditingForm({ ...editingForm, due_date: e.target.value })} />
+                  ) : (item.due_date || '—')}
+                </td>
+                <td className="td space-x-3">
+                  {editingId === item.id ? (
+                    <>
+                      <button className="text-sm text-brand-700 font-semibold" onClick={() => saveTask(item.id)}>Save</button>
+                      <button className="text-sm text-slate-500" onClick={() => setEditingId(null)}>Cancel</button>
+                    </>
+                  ) : (
+                    <>
+                      <button className="text-sm text-brand-700 font-semibold" onClick={() => {
+                        setEditingId(item.id)
+                        setEditingForm({
+                          title: item.title,
+                          description: item.description || '',
+                          due_date: item.due_date || '',
+                        })
+                      }}>Edit</button>
+                      <button className="text-sm text-rose-700 font-semibold" onClick={() => deleteTask(item.id)}>Delete</button>
+                    </>
+                  )}
+                </td>
+              </tr>
             ))}
-          </div>
-        </div>
-      ))}
+            {tasks.length === 0 && (
+              <tr><td className="td text-slate-500" colSpan={5}>No tasks found.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
-  )
-}
-
-function PlanFormFields({ form, setForm, onAddTask, onSetTask, onRemoveTask, isCreate }) {
-  return (
-    <>
-      <div className="grid grid-cols-3 gap-4">
-        <div>
-          <label className="label">Week #</label>
-          <input type="number" min="1" max="8" className="input" required disabled={!isCreate}
-                 value={form.week_number}
-                 onChange={(e) => setForm({ ...form, week_number: e.target.value })} />
-        </div>
-        <div className="col-span-2">
-          <label className="label">Tech Stack</label>
-          <input className="input" required disabled={!isCreate} value={form.tech_stack}
-                 onChange={(e) => setForm({ ...form, tech_stack: e.target.value })} />
-        </div>
-      </div>
-      <div>
-        <label className="label">Title</label>
-        <input className="input" required value={form.title}
-               onChange={(e) => setForm({ ...form, title: e.target.value })} />
-      </div>
-      <div>
-        <label className="label">Description</label>
-        <textarea className="input" rows="2" value={form.description}
-                  onChange={(e) => setForm({ ...form, description: e.target.value })} />
-      </div>
-      <div>
-        <div className="flex justify-between items-center mb-2">
-          <label className="label !mb-0">Tasks</label>
-          <button type="button" onClick={onAddTask} className="text-xs text-brand-600 hover:underline">
-            + Add task
-          </button>
-        </div>
-        <div className="space-y-2">
-          {form.tasks.map((t, i) => (
-            <div key={i} className="flex gap-2 items-start">
-              <input type="number" min="1" max="6" className="input w-16" value={t.day_index || ''}
-                     onChange={(e) => onSetTask(i, 'day_index', parseInt(e.target.value) || null)} />
-              <input className="input flex-1" placeholder="Task title" value={t.title}
-                     onChange={(e) => onSetTask(i, 'title', e.target.value)} />
-              <button type="button" onClick={() => onRemoveTask(i)}
-                      className="text-xs text-red-600 hover:underline px-2 self-center">Remove</button>
-            </div>
-          ))}
-        </div>
-      </div>
-    </>
   )
 }

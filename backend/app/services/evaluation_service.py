@@ -20,8 +20,8 @@ class EvaluationService(CRUDService[Evaluation]):
 
         if intern.role != "INTERN":
             raise ValidationError("Evaluation target must have role INTERN.")
-        if reviewer.role != "TECHNICAL_LEAD":
-            raise ValidationError("Reviewer must have role TECHNICAL_LEAD.")
+        if reviewer.role not in {"TECHNICAL_LEAD", "ADMIN"}:
+            raise ValidationError("Reviewer must have role TECHNICAL_LEAD or ADMIN.")
         if payload.week_number < 1:
             raise ValidationError("Week number must be greater than or equal to 1.")
         if payload.score < 0 or payload.score > 5:
@@ -37,6 +37,22 @@ class EvaluationService(CRUDService[Evaluation]):
                 "feedback": payload.feedback.strip() if payload.feedback else None,
             },
         )
+
+    def list_evaluations(
+        self,
+        db: Session,
+        *,
+        skip: int = 0,
+        limit: int = 100,
+        intern_id: UUID | None = None,
+        reviewed_by: UUID | None = None,
+    ) -> list[Evaluation]:
+        query = db.query(Evaluation)
+        if intern_id:
+            query = query.filter(Evaluation.intern_id == intern_id)
+        if reviewed_by:
+            query = query.filter(Evaluation.reviewed_by == reviewed_by)
+        return query.order_by(Evaluation.week_number.desc(), Evaluation.created_at.desc()).offset(skip).limit(limit).all()
 
     def update_evaluation(self, db: Session, evaluation_id: UUID, payload: EvaluationUpdate) -> Evaluation:
         updates = payload.model_dump(exclude_unset=True)

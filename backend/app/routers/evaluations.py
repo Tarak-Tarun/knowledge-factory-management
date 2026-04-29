@@ -16,9 +16,17 @@ router = APIRouter(prefix="/evaluations", tags=["Evaluations"])
 def get_evaluations(
     skip: int = 0,
     limit: int = 100,
+    intern_id: UUID | None = None,
+    reviewed_by: UUID | None = None,
     db: Session = Depends(get_db),
 ):
-    return evaluation_service.list(db, skip=skip, limit=limit)
+    return evaluation_service.list_evaluations(
+        db,
+        skip=skip,
+        limit=limit,
+        intern_id=intern_id,
+        reviewed_by=reviewed_by,
+    )
 
 
 @router.get("/{evaluation_id}", response_model=EvaluationResponse)

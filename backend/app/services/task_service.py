@@ -25,6 +25,19 @@ class TaskService(CRUDService[Task]):
             },
         )
 
+    def list_tasks(
+        self,
+        db: Session,
+        *,
+        skip: int = 0,
+        limit: int = 100,
+        batch_id: UUID | None = None,
+    ) -> list[Task]:
+        query = db.query(Task)
+        if batch_id:
+            query = query.filter(Task.batch_id == batch_id)
+        return query.order_by(Task.due_date.is_(None), Task.due_date.asc(), Task.created_at.desc()).offset(skip).limit(limit).all()
+
     def update_task(self, db: Session, task_id: UUID, payload: TaskUpdate) -> Task:
         updates = payload.model_dump(exclude_unset=True)
         if "title" in updates and updates["title"] is not None:
