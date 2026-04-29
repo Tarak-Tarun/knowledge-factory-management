@@ -1,0 +1,48 @@
+from uuid import UUID
+
+from sqlalchemy.orm import Session
+
+from app.models.submission import Submission
+from app.schemas.submission import SubmissionCreate, SubmissionUpdate
+from app.services.base import CRUDService
+from app.services.exceptions import ConflictError
+
+
+class SubmissionService(CRUDService[Submission]):
+    model = Submission
+    resource_name = "Submission"
+    table_name = "submissions"
+
+    def create_submission(self, db: Session, payload: SubmissionCreate) -> Submission:
+        self._ensure_profile_exists(db, payload.user_id)
+        duplicate = (
+            db.query(Submission)
+            .filter(
+                Submission.user_id == payload.user_id,
+                Submission.submitted_for == payload.submitted_for,
+            )
+            .first()
+        )
+        if duplicate is not None:
+            raise ConflictError("Submission already exists for this user on the given date.")
+
+        return self.create(
+            db,
+            {
+                "user_id": payload.user_id,
+                "submitted_for": payload.submitted_for,
+                "content": payload.content.strip(),
+            },
+        )
+
+    def update_submission(self, db: Session, submission_id: UUID, payload: SubmissionUpdate) -> Submission:
+        return self.update(db, submission_id, {"content": payload.content.strip()})
+
+    def _ensure_profile_exists(self, db: Session, profile_id: UUID) -> None:
+        from app.models.profile import Profile
+
+        if db.get(Profile, profile_id) is None:
+            raise ConflictError(f"Profile '{profile_id}' does not exist.")
+
+
+submission_service = SubmissionService()

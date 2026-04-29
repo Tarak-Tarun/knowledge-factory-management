@@ -1,42 +1,30 @@
-from fastapi import Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer
-from sqlalchemy.orm import Session
-from app.db.session import get_db
-from app.models.models import User, UserRole, UserStatus
-from app.core.security import decode_token
+"""
+Backward-compatible dependency exports.
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login", auto_error=False)
+Prefer importing from `app.core.dependencies` in new code.
+"""
 
+from app.core.dependencies import (
+    DBSession,
+    get_current_user,
+    get_db,
+    oauth2_scheme,
+    require_roles,
+)
 
-def get_current_user(
-    token: str = Depends(oauth2_scheme),
-    db: Session = Depends(get_db),
-) -> User:
-    if not token:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not authenticated")
-    payload = decode_token(token)
-    if not payload or payload.get("type") != "access":
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid token")
-    user = db.query(User).filter(User.id == payload["sub"]).first()
-    if not user:
-        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "User not found")
-    if user.status != UserStatus.ACTIVE:
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "Account is not active")
-    return user
+require_admin = require_roles("ADMIN")
+require_tl = require_roles("TECHNICAL_LEAD")
+require_intern = require_roles("INTERN")
+require_admin_or_tl = require_roles("ADMIN", "TECHNICAL_LEAD")
 
-
-def require_roles(*roles: UserRole):
-    def _checker(user: User = Depends(get_current_user)) -> User:
-        if user.role not in roles:
-            raise HTTPException(
-                status.HTTP_403_FORBIDDEN,
-                f"Requires one of roles: {[r.value for r in roles]}",
-            )
-        return user
-    return _checker
-
-
-require_admin = require_roles(UserRole.ADMIN)
-require_tl = require_roles(UserRole.TECHNICAL_LEAD)
-require_intern = require_roles(UserRole.INTERN)
-require_admin_or_tl = require_roles(UserRole.ADMIN, UserRole.TECHNICAL_LEAD)
+__all__ = [
+    "DBSession",
+    "get_db",
+    "get_current_user",
+    "oauth2_scheme",
+    "require_roles",
+    "require_admin",
+    "require_tl",
+    "require_intern",
+    "require_admin_or_tl",
+]
